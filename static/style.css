@@ -253,13 +253,19 @@ body {
 .btn-delete-user:hover {
   background: #dc2626;
 }
-/* --- Main 3-Column Layout --- */
+/* --- Main 2-Column Layout --- */
 #app {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 16px;
   padding: 16px;
   flex: 1;
+  overflow: hidden;
+}
+#app .panel {
+  overflow-y: auto;
+  max-height: calc(100vh - 420px);
+  min-height: 300px;
 }
 
 /* --- Panels --- */
@@ -276,8 +282,23 @@ body {
   font-size: 15px;
   font-weight: 600;
   color: #4a5568;
+  padding-bottom: 8px;
+}
+.panel-header-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   border-bottom: 1px solid #e2e8f0;
   padding-bottom: 8px;
+}
+.panel-header-row h2 {
+  border-bottom: none;
+  padding-bottom: 0;
+  flex-shrink: 0;
+}
+.panel-header-row .assign-info {
+  margin: 0;
+  font-size: 12px;
 }
 
 /* --- Text --- */
@@ -428,28 +449,56 @@ textarea:focus {
 }
 
 /* --- Action Bar --- */
+/* --- Action Bar (top button row) --- */
 .action-bar {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 20px;
-  background: #fff;
-  border-top: 1px solid #e2e8f0;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+}
+.action-bar > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   flex-wrap: wrap;
 }
-.action-bar input[type="text"] {
+.action-bar textarea.comment-input {
   flex: 1;
-  min-width: 200px;
+  min-width: 240px;
   padding: 8px 12px;
   border: 1px solid #cbd5e0;
   border-radius: 8px;
   font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+}
+.action-bar textarea.comment-input:focus {
+  outline: none;
+  border-color: #4a6cf7;
+  box-shadow: 0 0 0 3px rgba(74,108,247,0.15);
 }
 .action-bar .badge {
   padding: 8px 20px;
   border-radius: 8px;
   font-size: 16px;
   font-weight: 600;
+}
+
+/* Comment textareas in 3-column area */
+.review-col textarea.comment-input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+}
+.review-col textarea.comment-input:focus {
+  outline: none;
+  border-color: #4a6cf7;
+  box-shadow: 0 0 0 3px rgba(74,108,247,0.15);
 }
 .badge-success {
   background: #d1fae5;
@@ -460,31 +509,68 @@ textarea:focus {
   color: #991b1b;
 }
 
-/* --- Status Bar --- */
-.status-bar {
-  padding: 8px 20px;
-  background: #1a1a2e;
-  color: #a0aec0;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
+/* --- Review Area (top buttons + 3-column bottom) --- */
+.review-area {
+  padding: 12px 20px;
+  background: #fff;
+  border-bottom: 2px solid #e2e8f0;
+}
+.review-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 16px;
+  max-height: 380px;
+  overflow: hidden;
 }
-.status-bar h4 {
-  color: #fff;
-  margin-bottom: 4px;
+.review-col {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.comment {
-  padding: 4px 8px;
-  background: #2d2d4a;
-  border-radius: 4px;
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-.comment strong {
-  color: #c4b5fd;
+.review-col h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: #4a5568;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
 }
 
+/* --- Status Bar --- */
+.status-bar {
+  padding: 10px 20px;
+  background: #1a1a2e;
+  color: #a0aec0;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 500;
+}
+#status-label {
+  color: #fff;
+}
+
+/* --- Comments Dashboard --- */
+.comments-dashboard {
+  padding: 12px 20px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.comments-dashboard .comment {
+  padding: 4px 8px;
+  background: #fff;
+  border-radius: 4px;
+  font-size: 13px;
+  margin-bottom: 6px;
+  border: 1px solid #e2e8f0;
+}
+.comments-dashboard .comment strong {
+  color: #6d28d9;
+}
 /* --- Placeholder --- */
 .placeholder {
   text-align: center;
@@ -498,11 +584,11 @@ textarea:focus {
   display: none !important;
 }
 
-/* --- Dashboard 4-Column Grid --- */
+/* --- Dashboard 3-Column Grid --- */
 #dashboard-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
   padding: 16px;
   flex: 1;
   align-items: start;
@@ -547,7 +633,6 @@ textarea:focus {
   padding-bottom: 0;
 }
 .pending-title { color: #d97706; }
-.customer-review-title { color: #7c3aed; }
 .approved-title { color: #059669; }
 .production-title { color: #dc2626; }
 .col-title .count {
@@ -594,10 +679,6 @@ textarea:focus {
 }
 .po-pending {
   border-left: 3px solid #4a6cf7;
-}
-.po-customer-review {
-  border-left: 3px solid #7c3aed;
-  background: linear-gradient(90deg, rgba(124,58,237,0.06) 0%, transparent 100%);
 }
 .po-approved {
   border-left: 3px solid #10b981;
@@ -913,3 +994,245 @@ textarea:focus {
   font-weight: 600;
   text-transform: uppercase;
 }
+
+/* Assignment select saved feedback */
+.select-saved {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+/* Import form */
+.admin-import-form {
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admin-import-form .import-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #4a5568;
+}
+.admin-import-form input[type="file"] {
+  font-size: 13px;
+}
+.import-ok {
+  color: #059669;
+  font-size: 13px;
+  font-weight: 500;
+}
+.import-error {
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Reset password button */
+.btn-reset-pw {
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: none;
+  background: #f59e0b;
+  color: #fff;
+  cursor: pointer;
+  font-size: 12px;
+  margin-right: 6px;
+}
+.btn-reset-pw:hover {
+  background: #d97706;
+}
+
+.hint {
+  font-size: 12px;
+  color: #a0aec0;
+  margin: 0;
+}
+
+/* Password display */
+.pw-text {
+  font-family: monospace;
+  font-size: 12px;
+  color: #4a5568;
+}
+.pw-dots {
+  font-size: 14px;
+  color: #a0aec0;
+  letter-spacing: 2px;
+}
+.btn-toggle-pw {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid #cbd5e0;
+  background: #fff;
+  color: #4a5568;
+  cursor: pointer;
+  font-size: 11px;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.btn-toggle-pw:hover {
+  background: #f7fafc;
+  border-color: #a0aec0;
+}
+
+/* Confirm bar */
+.admin-confirm-bar {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 2px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* --- PO Name Input --- */
+.po-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.po-name-row label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #4a5568;
+  white-space: nowrap;
+}
+.po-name-input {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+}
+.po-name-input:focus {
+  outline: none;
+  border-color: #4a6cf7;
+  box-shadow: 0 0 0 3px rgba(74, 108, 247, 0.15);
+}
+.required {
+  color: #ef4444;
+}
+
+/* Notification Bell */
+.notif-bell {
+  position: relative;
+  cursor: pointer;
+  padding: 4px 6px;
+  user-select: none;
+}
+.notif-icon {
+  font-size: 18px;
+}
+.notif-count {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.notif-dropdown {
+  position: absolute;
+  top: 44px;
+  right: 80px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.15);
+  width: 360px;
+  max-height: 400px;
+  overflow-y: auto;
+  z-index: 100;
+  padding: 12px;
+}
+.notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.notif-item {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  border: 1px solid #e2e8f0;
+}
+.notif-item.unread {
+  border-left: 3px solid #4a6cf7;
+  background: #f0f4ff;
+}
+.notif-msg {
+  color: #1a1a2e;
+  line-height: 1.4;
+}
+.notif-time {
+  font-size: 11px;
+  color: #a0aec0;
+  margin-top: 4px;
+}
+.notif-empty {
+  text-align: center;
+  color: #a0aec0;
+  padding: 16px;
+  font-size: 14px;
+}
+
+/* --- Action Bar Grid (3-col to align buttons with review columns) --- */
+.action-bar .action-bar-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+  width: 100%;
+}
+.action-bar .action-bar-grid > div {
+  display: flex;
+  align-items: center;
+}
+
+/* --- Audit Log Page --- */
+.audit-log-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+}
+.audit-log-page h2 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a1a2e;
+  margin-bottom: 4px;
+}
+.audit-log-page .hint {
+  margin-bottom: 20px;
+}
+.audit-table {
+  font-size: 13px;
+}
+.audit-time {
+  font-size: 12px;
+  color: #718096;
+  white-space: nowrap;
+}
+.audit-action {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.action-create_order { background: #d1fae5; color: #065f46; }
+.action-delete_order { background: #fecaca; color: #991b1b; }
+.action-cancel_order { background: #fed7aa; color: #9a3412; }
+.action-move_to_production { background: #dbeafe; color: #1e40af; }

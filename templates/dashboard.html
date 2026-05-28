@@ -17,7 +17,16 @@
     <a href="/instructions" class="btn-instructions">Instructions</a>
     {% if user.role == 'admin' %}
     <button id="btn-admin-toggle" class="btn-admin">Manage Users</button>
+    <a href="/audit-log" class="btn-instructions">Audit Log</a>
     {% endif %}
+    <div class="notif-bell" id="notif-bell" title="Notifications">
+      <span class="notif-icon">&#128276;</span>
+      <span class="notif-count hidden" id="notif-count">{{ unread_count }}</span>
+    </div>
+    <div class="notif-dropdown hidden" id="notif-dropdown">
+      <div class="notif-list" id="notif-list"></div>
+      <button class="btn-sm" id="btn-mark-read">Mark all read</button>
+    </div>
     <a href="/logout" class="btn-logout">Logout</a>
   </div>
 </header>
@@ -29,15 +38,23 @@
     <input type="text" id="new-username" placeholder="Username">
     <input type="password" id="new-password" placeholder="Password">
     <select id="new-role">
+      <option value="administrator">Administrator</option>
       <option value="customer">Customer</option>
       <option value="sales">Sales</option>
       <option value="designer">Designer</option>
     </select>
     <button id="btn-create-user" class="btn btn-primary">Create User</button>
   </div>
+  <div class="admin-import-form">
+    <label class="import-label">Bulk Import (CSV / Excel):</label>
+    <input type="file" id="import-file" accept=".csv,.xls,.xlsx">
+    <button id="btn-import" class="btn btn-outline">Import</button>
+    <span id="import-status"></span>
+    <p class="hint" style="margin-top:4px;">Columns: username, password, role</p>
+  </div>
   <table class="admin-table">
     <thead>
-      <tr><th>ID</th><th>Username</th><th>Role</th><th>Created</th><th></th></tr>
+      <tr><th>ID</th><th>Username</th><th>Role</th><th>Password</th><th>Created</th><th></th></tr>
     </thead>
     <tbody id="admin-user-list">
       {% for u in admin_users or [] %}
@@ -46,16 +63,21 @@
         <td>{{ u.username }}</td>
         <td>
           <select class="role-select" data-user-id="{{ u.id }}">
+            <option value="administrator" {% if u.role == 'admin' %}selected{% endif %}>Administrator</option>
             <option value="customer" {% if u.role == 'customer' %}selected{% endif %}>Customer</option>
             <option value="sales" {% if u.role == 'sales' %}selected{% endif %}>Sales</option>
             <option value="designer" {% if u.role == 'designer' %}selected{% endif %}>Designer</option>
           </select>
         </td>
+        <td>
+          <span class="pw-text hidden">{{ u.plaintext_password or '' }}</span>
+          <span class="pw-dots">••••••</span>
+          <button class="btn-toggle-pw" data-user-id="{{ u.id }}">Show</button>
+        </td>
         <td>{{ u.created_at }}</td>
         <td>
-          {% if u.role != 'admin' %}
+          <button class="btn-reset-pw" data-user-id="{{ u.id }}">Reset PW</button>
           <button class="btn-delete-user" data-user-id="{{ u.id }}">Delete</button>
-          {% endif %}
         </td>
       </tr>
       {% endfor %}
@@ -69,6 +91,9 @@
       <tr><th>Sales</th><th>Default Designer</th></tr>
     </thead>
     <tbody id="sales-designer-list">
+      {% if not sales_designers %}
+      <tr><td colspan="2" class="empty-msg">No sales users yet. Create sales users above first.</td></tr>
+      {% endif %}
       {% for sd in sales_designers or [] %}
       <tr data-sales-id="{{ sd.sales_id }}">
         <td>{{ sd.sales_name }}</td>
@@ -92,6 +117,9 @@
       <tr><th>Customer</th><th>Default Sales</th></tr>
     </thead>
     <tbody id="customer-sales-list">
+      {% if not customer_sales %}
+      <tr><td colspan="2" class="empty-msg">No customer users yet. Create customer users above first.</td></tr>
+      {% endif %}
       {% for cs in customer_sales or [] %}
       <tr data-customer-id="{{ cs.customer_id }}">
         <td>{{ cs.customer_name }}</td>
@@ -107,6 +135,11 @@
       {% endfor %}
     </tbody>
   </table>
+
+  <div class="admin-confirm-bar">
+    <button id="btn-confirm-changes" class="btn btn-production">Confirm Changes & Refresh</button>
+    <span class="hint">Click to sync all changes and refresh the page.</span>
+  </div>
 </section>
 {% endif %}
 
@@ -123,10 +156,10 @@
     <div class="col-list">
       {% for o in pending %}
       <a href="/work/{{ o.id }}" class="po-item po-pending">
-        <span class="po-id">#{{ o.id }}</span>
+        <span class="po-id">{{ o.po_name or '#' ~ o.id }}</span>
         <span class="po-date">{{ o.created_at[:10] }}</span>
         <span class="po-status status-{{ o.status }}">{{ o.status | replace('_', ' ') | title }}</span>
-      {% if user.role == 'admin' %}<span class="btn-delete-po" data-order-id="{{ o.id }}" title="Delete order">&times;</span>{% endif %}
+      {% if user.role == 'admin' or (user.role == 'customer' and o.customer_id == user.id and o.status == 'customer_input') %}<span class="btn-delete-po" data-order-id="{{ o.id }}" title="Delete order">&times;</span>{% endif %}
       </a>
       {% else %}
       <p class="empty-msg">—</p>
@@ -134,28 +167,11 @@
     </div>
   </section>
 
-  <!-- CENTER-LEFT: Pending Customer Approval -->
-  <section class="dash-column" id="col-customer-review">
-    <h2 class="col-title customer-review-title">&#9733; Pending Customer Approval <span class="count">{{ customer_review|length }}</span></h2>
-    <div class="col-list">
-      {% for o in customer_review %}
-      <a href="/work/{{ o.id }}" class="po-item po-customer-review">
-        <span class="po-id">#{{ o.id }}</span>
-        <span class="po-date">{{ o.created_at[:10] }}</span>
-        <span class="po-status status-customer_review">Awaiting Approval</span>
-      {% if user.role == 'admin' %}<span class="btn-delete-po" data-order-id="{{ o.id }}" title="Delete order">&times;</span>{% endif %}
-      </a>
-      {% else %}
-      <p class="empty-msg">—</p>
-      {% endfor %}
-    </div>
-  </section>
-
-  <!-- CENTER-RIGHT: Approved -->
+  <!-- CENTER: Approved -->
   <section class="dash-column" id="col-approved">
     <div class="col-title-row">
       <h2 class="col-title approved-title">Approved <span class="count">{{ approved|length }}</span></h2>
-      {% if approved %}
+      {% if approved and user.role == 'sales' %}
       <div class="batch-actions hidden" id="batch-actions">
         <button id="btn-select-all" class="btn btn-sm btn-outline">All</button>
         <button id="btn-move-production" class="btn btn-sm btn-production">→ Production</button>
@@ -171,7 +187,7 @@
             <input type="checkbox" class="order-checkbox" value="{{ o.id }}">
           </label>
           <a href="/work/{{ o.id }}" class="po-link">
-            <span class="po-id">#{{ o.id }}</span>
+            <span class="po-id">{{ o.po_name or '#' ~ o.id }}</span>
             <span class="po-date">{{ o.created_at[:10] }}</span>
           </a>
           {% if user.role == 'admin' %}<span class="btn-delete-po" data-order-id="{{ o.id }}" title="Delete order">&times;</span>{% endif %}
@@ -202,7 +218,7 @@
       <div class="po-group" data-order-id="{{ o.id }}">
         <div class="po-item po-production">
           <a href="/work/{{ o.id }}" class="po-link">
-            <span class="po-id">#{{ o.id }}</span>
+            <span class="po-id">{{ o.po_name or '#' ~ o.id }}</span>
             <span class="po-date">{{ o.created_at[:10] }}</span>
           </a>
           {% if user.role == 'admin' %}<span class="btn-delete-po" data-order-id="{{ o.id }}" title="Delete order">&times;</span>{% endif %}
@@ -314,39 +330,191 @@ $('#btn-admin-toggle').addEventListener('click', () => {
   $('#admin-panel').classList.toggle('hidden');
 });
 
+// ---- Create User (in-place) ----
+$('#btn-create-user').addEventListener('click', async () => {
+  const username = $('#new-username').value.trim();
+  const password = $('#new-password').value.trim();
+  const role = $('#new-role').value;
+  if (!username || !password) return alert('Username and password are required.');
+
+  const resp = await fetch('/api/users', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({username, password, role}),
+  });
+  const data = await resp.json();
+  if (resp.ok) {
+    const roleLabel = role === 'administrator' ? 'admin' : role;
+    const tr = document.createElement('tr');
+    tr.setAttribute('data-user-id', data.id);
+    tr.innerHTML = `
+      <td>${data.id}</td>
+      <td>${data.username}</td>
+      <td>
+        <select class="role-select" data-user-id="${data.id}">
+          <option value="administrator" ${roleLabel === 'admin' ? 'selected' : ''}>Administrator</option>
+          <option value="customer" ${roleLabel === 'customer' ? 'selected' : ''}>Customer</option>
+          <option value="sales" ${roleLabel === 'sales' ? 'selected' : ''}>Sales</option>
+          <option value="designer" ${roleLabel === 'designer' ? 'selected' : ''}>Designer</option>
+        </select>
+      </td>
+      <td>
+        <span class="pw-text hidden">${password}</span>
+        <span class="pw-dots">••••••</span>
+        <button class="btn-toggle-pw" data-user-id="${data.id}">Show</button>
+      </td>
+      <td>just now</td>
+      <td>
+        <button class="btn-reset-pw" data-user-id="${data.id}">Reset PW</button>
+        <button class="btn-delete-user" data-user-id="${data.id}">Delete</button>
+      </td>`;
+    document.getElementById('admin-user-list').appendChild(tr);
+    $('#new-username').value = '';
+    $('#new-password').value = '';
+  } else {
+    alert('Error: ' + (data.error || 'Unknown'));
+  }
 });
 
-$('#admin-user-list').addEventListener('click', async (e) => {
+// ---- Delete User (in-place) ----
+document.getElementById('admin-user-list').addEventListener('click', async (e) => {
   if (e.target.classList.contains('btn-delete-user')) {
     if (!confirm('Delete this user?')) return;
     const userId = e.target.dataset.userId;
     const resp = await fetch(`/api/users/${userId}`, { method: 'DELETE' });
-    if (resp.ok) location.reload();
+    if (resp.ok) {
+      const tr = e.target.closest('tr');
+      if (tr) tr.remove();
+    } else {
+      const data = await resp.json().catch(() => ({}));
+      alert('Failed to delete user: ' + (data.error || 'Unknown error'));
+    }
   }
 });
 
-$('#admin-user-list').addEventListener('change', async (e) => {
+// ---- Reset Password (in-place) ----
+document.getElementById('admin-user-list').addEventListener('click', async (e) => {
+  if (e.target.classList.contains('btn-reset-pw')) {
+    const userId = e.target.dataset.userId;
+    const newPw = prompt('Enter new password for this user (leave blank for default "reset123"):');
+    if (newPw === null) return; // cancelled
+    const resp = await fetch(`/api/users/${userId}/reset-password`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ password: newPw }),
+    });
+    const data = await resp.json();
+    if (resp.ok) {
+      // Update the password display in the row
+      const tr = e.target.closest('tr');
+      const pwText = tr.querySelector('.pw-text');
+      const pwDots = tr.querySelector('.pw-dots');
+      const toggleBtn = tr.querySelector('.btn-toggle-pw');
+      if (pwText) pwText.textContent = data.password;
+      if (pwDots) pwDots.classList.remove('hidden');
+      if (pwText) pwText.classList.add('hidden');
+      if (toggleBtn) toggleBtn.textContent = 'Show';
+      alert(`Password reset to: ${data.password}`);
+    } else {
+      alert('Error: ' + (data.error || 'Unknown'));
+    }
+  }
+});
+
+// ---- Role Change (in-place, no reload) ----
+document.getElementById('admin-user-list').addEventListener('change', async (e) => {
   if (e.target.classList.contains('role-select')) {
     const userId = e.target.dataset.userId;
     const role = e.target.value;
-    await fetch(`/api/users/${userId}/role`, {
+    const resp = await fetch(`/api/users/${userId}/role`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({role}),
     });
+    if (resp.ok) {
+      e.target.classList.add('select-saved');
+      setTimeout(() => e.target.classList.remove('select-saved'), 1200);
+    } else {
+      const data = await resp.json();
+      alert('Error: ' + (data.error || 'Unknown'));
+      // Revert the select to its previous value
+      const prevRole = e.target.querySelector('option[selected]')?.value;
+      if (prevRole) e.target.value = prevRole;
+    }
   }
 });
+
+// ---- CSV / Excel Import ----
+document.getElementById('btn-import').addEventListener('click', async () => {
+  const fileInput = document.getElementById('import-file');
+  const file = fileInput.files[0];
+  if (!file) return alert('Please select a CSV or Excel file.');
+
+  const statusEl = document.getElementById('import-status');
+  statusEl.textContent = 'Importing...';
+  statusEl.className = '';
+
+  const form = new FormData();
+  form.append('file', file);
+
+  const resp = await fetch('/api/users/import', {
+    method: 'POST',
+    body: form,
+  });
+  const data = await resp.json();
+  if (resp.ok) {
+    statusEl.textContent = `Created: ${data.total_created}, Skipped: ${data.total_skipped}, Errors: ${data.total_errors}. Click "Confirm Changes" to refresh.`;
+    statusEl.className = 'import-ok';
+  } else {
+    statusEl.textContent = 'Error: ' + (data.error || 'Unknown');
+    statusEl.className = 'import-error';
+  }
+  fileInput.value = '';
+});
+
+// ---- Confirm Changes (hard redirect to avoid cache) ----
+document.getElementById('btn-confirm-changes').addEventListener('click', () => {
+  window.location.href = '/dashboard';
+});
+
+// ---- Password show/hide toggle ----
+document.getElementById('admin-user-list').addEventListener('click', (e) => {
+  if (e.target.classList.contains('btn-toggle-pw')) {
+    const td = e.target.closest('td');
+    const pwText = td.querySelector('.pw-text');
+    const pwDots = td.querySelector('.pw-dots');
+    if (pwText.classList.contains('hidden')) {
+      pwText.classList.remove('hidden');
+      pwDots.classList.add('hidden');
+      e.target.textContent = 'Hide';
+    } else {
+      pwText.classList.add('hidden');
+      pwDots.classList.remove('hidden');
+      e.target.textContent = 'Show';
+    }
+  }
+});
+
+{% endif %}
 
 // Customer-sales assignment
 $$('.customer-sales-select').forEach(sel => {
   sel.addEventListener('change', async () => {
     const customerId = sel.dataset.customerId;
     const salesId = sel.value ? parseInt(sel.value) : null;
-    await fetch(`/api/customers/${customerId}/assign-sales`, {
+    const resp = await fetch(`/api/customers/${customerId}/assign-sales`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ sales_id: salesId }),
     });
+    if (resp.ok) {
+      sel.classList.add('select-saved');
+      setTimeout(() => sel.classList.remove('select-saved'), 1200);
+    } else {
+      const data = await resp.json();
+      alert('Assignment failed: ' + (data.error || 'Unknown'));
+      location.reload();
+    }
   });
 });
 
@@ -355,14 +523,21 @@ $$('.sales-designer-select').forEach(sel => {
   sel.addEventListener('change', async () => {
     const salesId = sel.dataset.salesId;
     const designerId = sel.value ? parseInt(sel.value) : null;
-    await fetch(`/api/sales/${salesId}/assign-designer`, {
+    const resp = await fetch(`/api/sales/${salesId}/assign-designer`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ designer_id: designerId }),
     });
+    if (resp.ok) {
+      sel.classList.add('select-saved');
+      setTimeout(() => sel.classList.remove('select-saved'), 1200);
+    } else {
+      const data = await resp.json();
+      alert('Assignment failed: ' + (data.error || 'Unknown'));
+      location.reload();
+    }
   });
 });
-{% endif %}
 
 // Admin: delete PO with 2nd verification
 $$('.btn-delete-po').forEach(btn => {
@@ -386,7 +561,9 @@ $$('.btn-delete-po').forEach(btn => {
     const orderId = btn.dataset.orderId;
     const resp = await fetch(`/api/orders/${orderId}`, { method: 'DELETE' });
     if (resp.ok) {
+      const data = await resp.json();
       btn.closest('.po-item, .po-group')?.remove();
+      location.reload();
     } else {
       const data = await resp.json();
       alert('Error: ' + (data.error || 'Unknown'));
@@ -396,6 +573,46 @@ $$('.btn-delete-po').forEach(btn => {
     }
   });
 });
+
+// Notifications
+function loadNotifications() {
+  fetch('/api/notifications').then(r => r.json()).then(notifs => {
+    const count = notifs.filter(n => !n.read).length;
+    const countEl = $('#notif-count');
+    countEl.textContent = count;
+    countEl.classList.toggle('hidden', count === 0);
+    const list = $('#notif-list');
+    if (notifs.length === 0) {
+      list.innerHTML = '<div class="notif-empty">No notifications</div>';
+    } else {
+      list.innerHTML = notifs.map(n =>
+        `<div class="notif-item${n.read ? '' : ' unread'}">
+          <div class="notif-msg">${n.message}</div>
+          <div class="notif-time">${n.created_at ? n.created_at.slice(0, 16) : ''}</div>
+        </div>`
+      ).join('');
+    }
+  });
+}
+
+$('#notif-bell').addEventListener('click', () => {
+  const dd = $('#notif-dropdown');
+  dd.classList.toggle('hidden');
+  if (!dd.classList.contains('hidden')) loadNotifications();
+});
+
+$('#btn-mark-read').addEventListener('click', async () => {
+  await fetch('/api/notifications/mark-read', { method: 'POST' });
+  loadNotifications();
+});
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#notif-bell') && !e.target.closest('#notif-dropdown')) {
+    $('#notif-dropdown').classList.add('hidden');
+  }
+});
+
+loadNotifications();
 </script>
 </body>
 </html>

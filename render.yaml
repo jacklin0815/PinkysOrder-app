@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: pinkysorder-app
+    name: order-app
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
