@@ -3,7 +3,7 @@ Daily order fetcher for PinkysOrder-app.
 
 Target: https://pinkysorders.com/purchaseorders/cad-requests.php
 Schedule: every day at 8:00 AM (cron: 0 8 * * *)
-Usage:   cd /Users/jacklin0815/PinkysOrder-app && python3 fetch_orders.py
+Usage:   cd "/Users/jacklin0815/Projects/Business Apps/PinkysOrder-app" && python3 fetch_orders.py
 
 Logs into the external customer portal, finds rows with "Incomplete" or
 "Needs Revisions" status updated within the last 24 hours, extracts text
@@ -33,6 +33,7 @@ from db import (
     create_order,
     add_file,
     get_files,
+    update_translation,
 )
 from translate import translate_to_chinese
 
@@ -54,6 +55,7 @@ UPLOADS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads"
 CUSTOMER_DIR = os.path.join(UPLOADS_DIR, "customer")
 
 LOOKBACK_HOURS = 24
+TRANSLATION_UNAVAILABLE_TEXT = "[Translation unavailable. Please translate manually.]"
 
 # Status values in the external system that we consider actionable
 ACTIONABLE_STATUSES = {"Incomplete", "Needs Revisions"}
@@ -423,11 +425,11 @@ def main():
         # Auto-translate
         try:
             translated = translate_to_chinese(text)
-            from db import update_translation
             update_translation(order_id, translated)
             log.info("Order #%d translated successfully", order_id)
         except Exception as e:
             log.error("Translation failed for order #%d: %s", order_id, e)
+            update_translation(order_id, TRANSLATION_UNAVAILABLE_TEXT)
 
         imported += 1
         # Small delay between items to be polite
